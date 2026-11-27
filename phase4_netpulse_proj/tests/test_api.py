@@ -58,13 +58,36 @@ def test_register_and_get_device(client, device_type):
     assert response.status_code == 201
     device = response.json()
     assert device["name"] == "device"
-    assert set(device) == {"device_id", "name", "device_type", "ip_address", "status"}
+    assert set(device) == {
+        "device_id",
+        "name",
+        "device_type",
+        "ip_address",
+        "location",
+        "status",
+    }
+    assert device["location"] is None
     assert device["device_type"] == device_type
     assert device["ip_address"] == "192.0.2.1"
     assert device["status"] == "online"
     assert client.get(f"/devices/{device['device_id']}").json() == device
     assert client.get("/devices").json() == [device]
     assert client.get("/alerts").json() == []
+
+
+def test_optional_location_round_trips_through_api(client):
+    response = client.post(
+        "/devices",
+        json={
+            "name": "edge-switch",
+            "device_type": "switch",
+            "ip_address": "192.0.2.3",
+            "location": "Building A",
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["location"] == "Building A"
 
 
 def test_offline_transition_calls_alert_hook(client, monkeypatch):

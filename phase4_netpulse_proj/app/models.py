@@ -36,6 +36,7 @@ class DeviceCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     device_type: DeviceType
     ip_address: IPv4Address
+    location: str | None = Field(default=None, max_length=100)
     status: DeviceStatus = DeviceStatus.online
 
 
@@ -55,6 +56,7 @@ class DeviceResponse(BaseModel):
     name: str
     device_type: DeviceType
     ip_address: IPv4Address
+    location: str | None = None
     status: DeviceStatus
 
 

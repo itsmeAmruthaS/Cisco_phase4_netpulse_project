@@ -36,7 +36,30 @@ separately from the Pydantic API schemas in `app/db/models.py`. The API
 uses the in-memory repository by default. Set `DEVICE_REPOSITORY=mysql` in
 `.env` to use the MySQL repository; requests then use a SQLAlchemy session
 dependency. The in-memory backend remains available for isolated tests and
-local development.
+local development. Set `DEVICE_REPOSITORY=mongo` to use the MongoDB repository.
+
+### MongoDB
+
+The MongoDB backend uses synchronous PyMongo. Set `MONGODB_URI`,
+`MONGODB_DB_NAME`, `DEVICES_COLLECTION`, and `ALERTS_COLLECTION` in `.env`;
+the defaults are shown in `.env.example`. The application creates a MongoDB
+client during startup, ensures the collection indexes before serving requests,
+and closes the client during shutdown. MongoDB connectivity is required only
+when this backend is selected.
+
+The `devices.device_id` index is unique. The alerts collection has indexes on
+`device_id` and `timestamp`. To initialize/verify them outside application
+startup and inspect the collections and unique index, run from the project
+root:
+
+```sh
+.venv/bin/python -c 'from app.db.collections import ensure_indexes; from app.db.mongo import create_mongo_client, get_db; client = create_mongo_client(); db = get_db(client); ensure_indexes(db); print(db.list_collection_names(), db.devices.index_information()); client.close()'
+```
+
+Documents store UUIDs, IPv4 addresses, and enum values in JSON-compatible
+forms; MongoDB's internal `_id` is removed when converting documents back to
+API models. The optional `location` field defaults to `None` when reading
+older device documents that do not contain it.
 
 ## Database migrations
 
@@ -87,9 +110,10 @@ back to the initial revision; `upgrade head` reapplies it.
 - `POST /devices` registers a device, for example
   `{"name": "core-router", "device_type": "router", "ip_address": "192.0.2.1"}`.
   Device types are `router`, `switch`, and `server`; `ip_address` must be IPv4.
-  Status is `online` or `offline` and defaults to `online`. Returns all device
-  fields, including `device_id`. A UUID may be supplied as `device_id`;
-  otherwise one is generated. A duplicate ID returns 409.
+  `location` is optional. Status is `online` or `offline` and defaults to
+  `online`. Returns all device fields, including `device_id`. A UUID may be
+  supplied as `device_id`; otherwise one is generated. A duplicate ID returns
+  409.
 - `GET /devices` lists devices; `GET /devices/{device_id}` retrieves one.
 - `PATCH /devices/{device_id}/status` changes status, for example
   `{"status": "offline"}`.
@@ -104,19 +128,11 @@ All data is stored in memory in a single application process and is lost on
 restart. Multiple workers have independent stores; this is not a shared or
 persistent database.
 
-Routes delegate to a device service, which coordinates the in-memory repository
-and alert events. The repository owns both device and alert storage. The service
-serializes access to keep status transitions and alerts consistent within the
-process.
-
-A future database repository can implement the same device and alert operations
-and be injected into `DeviceService` in `app/main.py`. The current service and
-event annotations name the in-memory class; a shared repository protocol would
-allow a different implementation to satisfy the same typed interface. The
-database implementation would also need transactional concurrency guarantees
-for duplicate registration and status transitions; a process-local lock alone
-would not protect multiple workers. The service's business rules can remain the
-same, although transaction boundaries may need to be added.
+Routes delegate to a device service, which coordinates the selected repository
+and alert events. The in-memory, MySQL, and MongoDB repositories implement the
+same device and alert operations through a shared protocol. The service
+serializes operations within one process; this lock does not provide
+cross-process transaction guarantees for database-backed deployments.
 
 ## Test alerts in Swagger
 

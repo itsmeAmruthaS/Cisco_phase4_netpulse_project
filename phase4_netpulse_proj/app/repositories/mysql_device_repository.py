@@ -27,6 +27,7 @@ class MySqlDeviceRepository:
             name=data.name,
             device_type=data.device_type.value,
             ip_address=str(data.ip_address),
+            location=data.location,
             status=data.status.value,
         )
         self._session.add(device)
@@ -109,6 +110,7 @@ class MySqlDeviceRepository:
             name=device.name,
             device_type=DeviceType(device.device_type),
             ip_address=device.ip_address,
+            location=device.location,
             status=DeviceStatus(device.status),
         ).model_copy(deep=True)
 

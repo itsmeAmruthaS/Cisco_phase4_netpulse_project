@@ -11,6 +11,10 @@ MYSQL_DATABASE = os.getenv("MYSQL_DATABASE", "netpulse")
 MYSQL_USER = os.getenv("MYSQL_USER", "netpulse")
 MYSQL_PASSWORD = os.getenv("MYSQL_PASSWORD", "")
 DEVICE_REPOSITORY = os.getenv("DEVICE_REPOSITORY", "memory").lower()
+MONGODB_URI = os.getenv("MONGODB_URI", "mongodb://localhost:27017")
+MONGODB_DB_NAME = os.getenv("MONGODB_DB_NAME", "netpulse_db")
+DEVICES_COLLECTION = os.getenv("DEVICES_COLLECTION", "devices")
+ALERTS_COLLECTION = os.getenv("ALERTS_COLLECTION", "alerts")
 
 DATABASE_URL = os.getenv("DATABASE_URL") or URL.create(
     drivername="mysql+pymysql",

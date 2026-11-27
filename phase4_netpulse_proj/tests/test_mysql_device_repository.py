@@ -65,6 +65,16 @@ def test_mysql_repository_implements_device_and_alert_operations(db_session, dev
     assert saved_alerts[0].timestamp.tzinfo == timezone.utc
 
 
+def test_mysql_repository_round_trips_optional_location(db_session, device_data):
+    repository = MySqlDeviceRepository(db_session)
+    with_location = device_data.model_copy(update={"location": "Building A"})
+
+    created = repository.add_device(with_location)
+
+    assert created.location == "Building A"
+    assert repository.get_device(created.device_id).location == "Building A"
+
+
 def test_duplicate_device_rolls_back_and_raises_domain_error(db_session, device_data):
     repository = MySqlDeviceRepository(db_session)
     repository.add_device(device_data)
