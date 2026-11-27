@@ -13,7 +13,7 @@ from app.models import DeviceCreate, DeviceStatus, DeviceType
 
 @pytest.fixture
 def client():
-    with TestClient(create_app()) as test_client:
+    with TestClient(create_app(repository_backend="memory")) as test_client:
         yield test_client
 
 
@@ -31,6 +31,12 @@ def test_health_and_openapi_routes(client):
         ("GET", "/alerts"),
         ("GET", "/health"),
     }
+
+
+def test_root_redirects_to_swagger_ui(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert response.url.path == "/docs"
 
 
 def test_swagger_ui_uses_local_assets(client):
@@ -160,13 +166,13 @@ def test_application_instances_have_independent_stores(client):
     assert client.post(
         "/devices", json={"name": "server", "device_type": "server", "ip_address": "192.0.2.3"}
     ).status_code == 201
-    with TestClient(create_app()) as other_client:
+    with TestClient(create_app(repository_backend="memory")) as other_client:
         assert other_client.get("/devices").json() == []
         assert other_client.get("/alerts").json() == []
 
 
 def test_storage_survives_client_sessions_but_not_new_application():
-    app = create_app()
+    app = create_app(repository_backend="memory")
     with TestClient(app) as first_client:
         response = first_client.post(
             "/devices",
@@ -180,7 +186,7 @@ def test_storage_survives_client_sessions_but_not_new_application():
     with TestClient(app) as second_client:
         assert second_client.get(f"/devices/{device_id}").json()["status"] == "offline"
         assert len(second_client.get("/alerts").json()) == 1
-    with TestClient(create_app()) as restarted_client:
+    with TestClient(create_app(repository_backend="memory")) as restarted_client:
         assert restarted_client.get("/devices").json() == []
         assert restarted_client.get("/alerts").json() == []
 
@@ -188,7 +194,7 @@ def test_storage_survives_client_sessions_but_not_new_application():
 def test_concurrent_offline_updates_call_hook_once(monkeypatch):
     hook = Mock()
     monkeypatch.setattr("app.services.device_service.create_offline_alert", hook)
-    service = create_app().state.device_service
+    service = create_app(repository_backend="memory").state.device_service
     device = service.register(
         DeviceCreate(name="router", device_type=DeviceType.router, ip_address=IPv4Address("192.0.2.1"))
     )

@@ -5,7 +5,7 @@ from app.models import DeviceCreate, StatusUpdate
 
 
 def test_request_examples_and_error_responses_in_openapi():
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(repository_backend="memory")) as client:
         schema = client.get("/openapi.json").json()
 
     schemas = schema["components"]["schemas"]

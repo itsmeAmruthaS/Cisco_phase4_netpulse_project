@@ -1,25 +1,21 @@
 from __future__ import annotations
 
+from _thread import LockType
 from threading import Lock
 from uuid import UUID
 
 from app.events import create_offline_alert
 from app.models import AlertResponse, DeviceCreate, DeviceResponse, DeviceStatus
-from app.repositories.device_repository import InMemoryDeviceRepository
-
-
-class DeviceAlreadyExistsError(Exception):
-    pass
-
-
-class DeviceNotFoundError(Exception):
-    pass
+from app.repositories.protocol import DeviceRepository
+from app.services.exceptions import DeviceAlreadyExistsError, DeviceNotFoundError
 
 
 class DeviceService:
-    def __init__(self, repository: InMemoryDeviceRepository) -> None:
+    def __init__(
+        self, repository: DeviceRepository, lock: LockType | None = None
+    ) -> None:
         self._repository = repository
-        self._lock = Lock()
+        self._lock = lock or Lock()
 
     def register(self, data: DeviceCreate) -> DeviceResponse:
         with self._lock:
